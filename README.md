@@ -15,26 +15,58 @@ An open-source, self-hosted VPS control panel starter with a premium dark UI, cu
 - SQLite for quick evaluation; use a private network and back up the DB for production.
 - Audit log for administrative actions.
 
-## Important deployment notes
-This is a functional MVP/starter, not a hardened commercial hosting platform. Before offering public paid hosting:
-1. Put the panel and every node behind HTTPS; preferably use a private WireGuard network between panel and nodes.
-2. Use unique high-entropy node tokens, rotate them, firewall agent ports to the panel only.
-3. Review quotas, storage isolation, network/IP allocation, abuse handling, backups, billing, refund policy and monitoring.
-4. KVM requires host-level virtualization support and libvirt; LXC requires host-level LXC support. Do not run the node agent inside an unprivileged container and expect it to control the outer host.
-5. Test on disposable hosts first. VPS deletion is destructive.
-6. The included console is a placeholder link; a production console needs a properly secured noVNC/serial proxy.
-7. Paid plans are recorded as pending orders and require admin approval. No card/payment collection is implemented.
+## Requirements
+- Ubuntu 22.04 or 24.04.
+- Git.
+- Python 3.11 or newer.
+- For a node: host-level LXC and/or KVM/libvirt support, depending on the virtualization type you plan to use.
 
-## Quick start: panel
-Requirements: Ubuntu 22.04/24.04, Python 3.11+, Nginx (recommended), systemd.
+## Quick installation: panel
+
+Run these commands on the Ubuntu server that will host the web panel:
 
 ```bash
+sudo apt update
+sudo apt install -y git
+
+git clone https://github.com/snbla607-dot/openvps-panel.git
+cd openvps-panel
+
 sudo bash install-panel.sh
 ```
 
-Open `http://SERVER_IP:8080`, create the first admin using the installer credentials printed at the end, then change the password.
+The installer prints the bootstrap admin credentials. Save them securely and change the password after your first login.
 
-For manual development:
+Open the panel at:
+
+```text
+http://YOUR_PANEL_SERVER_IP:8080
+```
+
+Replace `YOUR_PANEL_SERVER_IP` with the panel server's IP address. Configure HTTPS with Nginx or your preferred reverse proxy before exposing the panel publicly.
+
+## Quick installation: node
+
+Run these commands on each dedicated virtualization host. Do not run the node installer on the panel server unless that machine is also intended to be a virtualization node.
+
+```bash
+sudo apt update
+sudo apt install -y git
+
+git clone https://github.com/snbla607-dot/openvps-panel.git
+cd openvps-panel
+
+sudo bash install-node.sh
+```
+
+The node installer asks for the panel API URL and a unique node token. After installation, register the node in **Admin → Nodes** using the same token and the node's connection details.
+
+**Network security:** do not expose node agent port `9090` to the public internet. Allow connections only from the panel over a private network (preferably WireGuard), and use HTTPS/TLS for panel-to-node traffic.
+
+## Manual development setup
+
+From the cloned project directory:
+
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
@@ -43,15 +75,17 @@ cp .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
-## Quick start: node
-On each dedicated virtualization host:
-```bash
-sudo bash install-node.sh
-```
-The installer asks for the panel API URL and node token. It installs the agent as a systemd service on port 9090.
-Register the node in Admin → Nodes using the same token and node details.
+## Important deployment notes
 
-**Do not expose port 9090 publicly.** Permit it only from the panel's private IP.
+This is a functional MVP/starter, not a hardened commercial hosting platform. Before offering public paid hosting:
+
+1. Put the panel and every node behind HTTPS; preferably use a private WireGuard network between panel and nodes.
+2. Use unique high-entropy node tokens, rotate them, and firewall agent ports to the panel only.
+3. Review quotas, storage isolation, network/IP allocation, abuse handling, backups, billing, refund policy and monitoring.
+4. KVM requires host-level virtualization support and libvirt; LXC requires host-level LXC support. Do not run the node agent inside an unprivileged container and expect it to control the outer host.
+5. Test on disposable hosts first. VPS deletion is destructive.
+6. The included console is a placeholder link; a production console needs a properly secured noVNC/serial proxy.
+7. Paid plans are recorded as pending orders and require admin approval. No card/payment collection is implemented.
 
 ## Supported host commands
 - LXC: `lxc`, `lxc-create`, `lxc-start`, `lxc-stop`, `lxc-destroy`, `lxc-info`.
@@ -59,7 +93,13 @@ Register the node in Admin → Nodes using the same token and node details.
 
 The node agent deliberately does not expose arbitrary shell execution.
 
-## SSHX browser terminal\nThe node installer installs the official SSHX CLI. From a VPS card, click `sshx` to start a temporary shared terminal inside an LXC guest. The panel only permits the VPS owner or an admin to start/stop it. SSHX links are bearer access: do not post them publicly. SSHX is a third-party hosted relay and is not self-hosted by this project. See [SSHX](https://sshx.io/) and its [official repository](https://github.com/ekzhang/sshx).\n\n## API overview
+## SSHX browser terminal
+
+The node installer installs the official SSHX CLI. From a VPS card, click **sshx** to start a temporary shared terminal inside an LXC guest. The panel only permits the VPS owner or an admin to start/stop it.
+
+SSHX links are bearer access: anyone with the link may be able to access the live terminal. Do not post links publicly or share them with untrusted people. SSHX uses a third-party hosted relay and is not self-hosted by this project. See [SSHX](https://sshx.io/) and its [official repository](https://github.com/ekzhang/sshx).
+
+## API overview
 - `POST /api/auth/login`
 - `GET /api/me`
 - `GET /api/vps`
@@ -68,7 +108,8 @@ The node agent deliberately does not expose arbitrary shell execution.
 - `POST /api/admin/plans`
 - `POST /api/admin/vps`
 - `POST /api/admin/orders/{id}/approve`
-- `POST /api/vps/{id}/action`\n- `POST /api/vps/{id}/sshx` and `DELETE /api/vps/{id}/sshx`
+- `POST /api/vps/{id}/action`
+- `POST /api/vps/{id}/sshx` and `DELETE /api/vps/{id}/sshx`
 - `DELETE /api/admin/vps/{id}`
 
 ## Security model
