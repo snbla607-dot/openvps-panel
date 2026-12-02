@@ -27,6 +27,18 @@ An open-source, self-hosted VPS control-panel starter with a dark UI, customer/a
 - Python 3.11 or newer.
 - Host-level LXC and/or KVM/libvirt support, depending on the virtualization type.
 
+## Restore missing source files (important)
+
+If a checkout contains the installer and README but is missing `app/` or `node/`, restore the original source files from the repository's Git history before installing:
+
+```bash
+git clone https://github.com/snbla607-dot/openvps-panel.git
+cd openvps-panel
+bash restore-source.sh
+```
+
+The recovery script restores only `app/` and `node/`, verifies the required files, and skips Python cache files. It is safe to run again.
+
 ## Install the panel (Ubuntu 22.04/24.04)
 
 Run on the server that will host the web panel:
@@ -36,6 +48,7 @@ sudo apt update
 sudo apt install -y git
 git clone https://github.com/snbla607-dot/openvps-panel.git
 cd openvps-panel
+bash restore-source.sh
 sudo bash install-panel.sh
 ```
 
@@ -57,31 +70,41 @@ sudo journalctl -u openvps-panel -n 100 --no-pager
 
 The systemd installer is intended for a full Ubuntu server. **Do not run it in Codespaces**, where systemd is normally unavailable. Use this development setup instead:
 
+Use these commands in a fresh Codespace or local development container (systemd is not required):
+
 ```bash
 git clone https://github.com/snbla607-dot/openvps-panel.git
 cd openvps-panel
+bash restore-source.sh
 
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
 
-cp .env.example .env
+# Create a private development environment with fresh credentials.
+if [ ! -f .env ]; then
+  SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(48))')"
+  PASS="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+  cat > .env <<EOF
+BRAND_NAME=OpenVPS Panel
+SECRET_KEY=$SECRET
+DATABASE_URL=sqlite:///$PWD/openvps.db
+BOOTSTRAP_ADMIN_EMAIL=admin@localhost
+BOOTSTRAP_ADMIN_PASSWORD=$PASS
+COOKIE_SECURE=false
+EOF
+  chmod 600 .env
+  printf 'Admin email: admin@localhost\\nTemporary password: %s\\n' "$PASS"
+fi
+
+# Start the web app. Keep this terminal running.
+set -a
+. ./.env
+set +a
+exec .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
-For a local-only test, start the server with:
-
-```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8080
-```
-
-In Codespaces, use `0.0.0.0` so the forwarded port can reach the app:
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8080
-```
-
-Then open port **8080** in the Codespaces **Ports** tab. The development credentials from the example environment are `admin@example.com` / `ChangeThis-Immediately-123!`; these are for local testing only. Set a strong password and a unique `SECRET_KEY` before any non-local use.
+Open port **8080** in the Codespaces **Ports** tab. Use `127.0.0.1` instead of `0.0.0.0` for a local-only run. Do not use the sample credentials for production. The `.env` file contains secrets and is ignored by Git.
 
 ## Install a node agent (dedicated virtualization host)
 
