@@ -68,9 +68,7 @@ sudo journalctl -u openvps-panel -n 100 --no-pager
 
 ## Run in GitHub Codespaces or for local development
 
-The systemd installer is intended for a full Ubuntu server. **Do not run it in Codespaces**, where systemd is normally unavailable. Use this development setup instead:
-
-Use these commands in a fresh Codespace or local development container (systemd is not required):
+The systemd installer is intended for a full Ubuntu server. **Do not run it in Codespaces**, where systemd is normally unavailable. Use these commands in a fresh Codespace or local development container (systemd is not required):
 
 ```bash
 git clone https://github.com/snbla607-dot/openvps-panel.git
@@ -115,6 +113,7 @@ sudo apt update
 sudo apt install -y git
 git clone https://github.com/snbla607-dot/openvps-panel.git
 cd openvps-panel
+bash restore-source.sh
 sudo bash install-node.sh
 ```
 
