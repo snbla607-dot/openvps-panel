@@ -1,132 +1,191 @@
-# OpenVPS Panel 0.3.0
+# ⚡ OpenVPS Panel `0.3.0`
 
-A self-hosted control plane starter for managing LXC containers and KVM/libvirt virtual machines. Includes a customer portal, administrator tools, a node agent, Panel Studio, node health reporting, and optional SSHX/Pinggy integrations.
+**A sleek, self-hosted control plane starter for managing LXC containers and KVM/libvirt virtual machines.**
 
-> **Status:** 0.3.0 is an improved MVP, not a certified production hosting platform. Review the limitations and security notes before using it with real customers or important workloads.
+*Includes a customer portal, administrator tools, a node agent, Panel Studio, live node health reporting, and optional SSHX/Pinggy integrations.*
 
-## Highlights
+---
 
-- **Panel Studio:** Edit brand name, tagline, logo mark, accent color and appearance from the admin UI.
-- **Customer portal:** View owned VPS instances, available plans and order requests.
-- **Admin tools:** Create users, register nodes, create plans, provision VPS instances and review orders.
-- **LXC + KVM:** Host-side provisioning and lifecycle controls through a separate node agent.
-- **Live node health:** Load average, memory summary and disk usage from registered nodes.
-- **SSHX console:** Create and stop a temporary collaborative browser terminal for LXC guests.
-- **Pinggy TCP:** Create and stop an optional TCP tunnel to an LXC guest's SSH service.
-- **Audit events:** Record administrative changes.
-- **GitHub-ready:** Source tree, install scripts, security notes and CI syntax checks.
+> [!WARNING]
+> **MVP Status:** `0.3.0` is an improved MVP, not a certified production hosting platform. Review the [Important Limitations](https://www.google.com/search?q=%23important-limitations) and security notes before deploying for real customers or critical workloads.
 
-## Requirements
+---
 
-- Ubuntu 22.04 or 24.04 recommended.
-- Python 3.10+ for the panel and node agent.
-- A dedicated virtualization host for the node agent.
-- LXC for container workloads.
-- KVM/libvirt, QEMU and a prepared cloud image for KVM workloads.
-- Private network connectivity between panel and node, or another encrypted transport.
+## ✨ Highlights
 
-## Install the panel
+| Feature | Description |
+| --- | --- |
+| 🎨 **Panel Studio** | Customize brand name, tagline, logo mark, accent color, and theme directly from the admin UI. |
+| 🖥️ **Customer Portal** | View owned VPS instances, browse available plans, and submit order requests. |
+| 🛠️ **Admin Tools** | Create users, register nodes, configure plans, provision instances, and review orders. |
+| 📦 **LXC + KVM Support** | Host-side provisioning and lifecycle management via a dedicated node agent. |
+| 📊 **Live Node Health** | Real-time load average, memory summary, and disk usage metrics from registered nodes. |
+| 🌐 **SSHX Console** | Spin up and terminate temporary, collaborative browser terminals for LXC guests. |
+| 🔌 **Pinggy TCP Tunnels** | Create and stop on-demand TCP tunnels to an LXC guest's SSH service. |
+| 📜 **Audit Events** | Track and log administrative actions across the platform. |
+| 🚀 **GitHub-Ready** | Clean source tree, automated install scripts, security notes, and CI syntax checks. |
 
-From the extracted project directory:
+---
+
+## 📋 Requirements
+
+* **OS:** Ubuntu 22.04 LTS or 24.04 LTS (recommended)
+* **Runtime:** Python 3.10+ (for both the control panel and node agent)
+* **Hardware:** A dedicated virtualization host for each node agent
+* **Virtualization:**
+* `LXC` for container workloads
+* `KVM/libvirt`, `QEMU`, and a prepared cloud image for KVM virtual machines
+
+
+* **Networking:** Private network connectivity between the panel and nodes (or an encrypted transport layer)
+
+---
+
+## 🚀 Quick Installation
+
+### 1. Install the Control Panel (Master Server)
+
+Update your system packages, install prerequisites (`git`, `python3`, `python3-venv`, `python3-pip`), clone the repository, and run the panel installer:
 
 ```bash
+# 1. Install system dependencies & clone the repository
+sudo apt update && sudo apt install -y git python3 python3-venv python3-pip curl
+git clone https://github.com/snbla607-dot/openvps-panel.git
+cd openvps-panel
+
+# 2. Run the automated panel installer
 sudo bash install-panel.sh
+
 ```
 
-The installer creates a dedicated unprivileged `openvps` account, generates a random session secret and bootstrap password, and starts the panel with systemd.
+#### Post-Install Configuration
 
-It prints the initial login details. Save the temporary password and change it immediately from Account → Change password. The panel listens on `127.0.0.1:8080`; place it behind your HTTPS reverse proxy before public access.
-
-For HTTPS deployments, set `COOKIE_SECURE=true` in `/opt/openvps-panel/.env`, then restart:
+* **Credentials:** The installer creates a dedicated unprivileged `openvps` user, generates a random session secret and bootstrap password, starts the `systemd` service, and prints your initial login details. **Save the temporary password and change it immediately** under **Account → Change password**.
+* **Reverse Proxy & HTTPS:** The panel binds to `127.0.0.1:8080`. Place it behind an HTTPS reverse proxy (e.g., Nginx or Caddy) before exposing it publicly.
+* **Secure Cookies:** For HTTPS deployments, enable secure cookies in `/opt/openvps-panel/.env`:
 
 ```bash
+sudo sed -i 's/COOKIE_SECURE=false/COOKIE_SECURE=true/' /opt/openvps-panel/.env
 sudo systemctl restart openvps-panel
+
 ```
 
-## Install a node
+---
 
-On each virtualization host:
+### 2. Install a Node Agent (Virtualization Host)
+
+Run the following on **each** virtualization host you want to manage:
 
 ```bash
+# 1. Install base dependencies & virtualization packages (LXC / KVM)
+sudo apt update && sudo apt install -y git python3 python3-venv python3-pip curl lxc lxc-templates qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils
+
+# 2. Clone the repository
+git clone https://github.com/snbla607-dot/openvps-panel.git
+cd openvps-panel
+
+# 3. Run the automated node installer
 sudo bash install-node.sh
+
 ```
 
-The installer installs the node dependencies and asks for a unique bearer token. Register the same token in Admin → Nodes.
+> [!IMPORTANT]
+> * **Bearer Token:** The installer prompts for a unique bearer token. Copy this token and register it under **Admin → Nodes** in your panel.
+> * **Firewall Port `9090`:** The node agent listens on port `9090` across all interfaces over HTTP by default. **Restrict port `9090` via firewall** (e.g., `ufw`) so only your panel's private IP can connect, or route traffic over a private encrypted mesh (such as WireGuard or Tailscale). Never expose port `9090` to the public internet.
+> * **Host Privileges:** The node agent runs as `root` to manage LXC and libvirt directly. Install it on the bare-metal/dedicated virtualization host—not inside an unprivileged guest container/VM.
+> 
+> 
 
-**Important:** The node agent currently listens on port 9090 on all interfaces. Firewall that port so only the panel's private address can reach it. Do not expose it to the public internet. Use HTTPS or a private encrypted network; the starter's default node transport is HTTP.
+---
 
-The node agent requires host-level privileges to manage LXC/libvirt. It runs as root for that reason. Do not install it inside an ordinary unprivileged guest and expect it to control the outer host.
+## 🧭 Using the Panel
 
-## Using the panel
+1. **Sign In:** Log in using the bootstrap administrator credentials printed during panel installation.
+2. **Configure Infrastructure:** Open **Admin** to create customer accounts, register your virtualization nodes, and define VPS plans.
+3. **Customize Branding:** Open **Panel Studio** to set your brand logo, name, tagline, and accent colors.
+4. **Provision Instances:** Create a plan and deploy a VPS for a customer.
+5. **Customer Access:** Customers can log in to view and manage only their assigned VPS instances.
 
-1. Sign in with the bootstrap admin account.
-2. Open **Admin** to create customer accounts, register nodes and create plans.
-3. Open **Panel Studio** to customize the brand and appearance.
-4. Create a plan and provision a VPS for a customer.
-5. Customers can sign in and manage only their own VPS records.
+> *Note: Free-plan requests require manual administrator approval. Automated billing and payment gateways are not included in `0.3.0`.*
 
-Free-plan requests are still administrator-reviewed. There is no payment gateway or automated billing system in this release.
+---
 
-## Console and tunnels
+## 🖥️ Console & Tunnels (LXC)
 
-### SSHX browser console
+### SSHX Browser Console
 
-The VPS list has a **console** action for LXC guests. It starts a temporary SSHX session and opens the returned browser URL. The **stop console** action terminates the session on the node.
+* Click **Console** on an LXC instance in the VPS list to launch a temporary SSHX session and open the browser terminal URL.
+* Click **Stop Console** to terminate the active session on the node.
+* **Security Note:** SSHX links act as bearer credentials—anyone with the active URL can interact with the shared terminal. SSHX is a third-party service and is currently supported for **LXC guests only**.
 
-SSHX links are bearer credentials: anyone holding an active link may be able to use the shared terminal. SSHX is a third-party service, not self-hosted by OpenVPS. The feature is currently LXC-only.
+### Pinggy TCP Tunnel
 
-### Pinggy TCP tunnel
+* Click **Pinggy** on an LXC instance to forward the guest's TCP port `22` through a Pinggy relay, returning a public `host:port` pair. Click **Stop Pinggy** to close the tunnel.
+* Ensure the guest already has an SSH server running on port `22`, and replace `<guest-user>` in the generated SSH command with a valid user inside the container.
+* **Security Note:** This exposes the guest's SSH port to the internet via a third-party relay. Ensure strong SSH authentication (such as SSH keys) is configured. Free relay endpoints rotate between sessions.
 
-The VPS list has **pinggy** and **stop pinggy** actions for LXC guests. Pinggy mode forwards the guest's TCP port 22 and returns a host/port pair. The guest must already have a reachable SSH service listening on port 22. The returned command uses a `<guest-user>` placeholder; replace it with an account configured inside that guest.
+---
 
-This creates an internet-reachable path to the guest SSH service through a third-party relay. Enable it only when that exposure is intended, and ensure the guest's SSH authentication is configured securely. Free relay endpoints may change between sessions.
+## ⚠️ Important Limitations
 
-## Important limitations
+* **Not a Commercial Billing Suite:** No automated billing, payment gateways, refunds, abuse workflows, automated backups, IP pool management, quota enforcement UI, or 2FA/MFA.
+* **LXC Disk Quotas:** CPU and memory `cgroup v2` limits are written to the LXC config, but disk quotas depend on your host storage backend and are not automatically enforced.
+* **KVM Provisioning:** Requires pre-prepared cloud images placed at `/var/lib/libvirt/images/templates/<os-template>.qcow2`. Automated cloud-init user setup and advanced networking are not yet built in.
+* **Third-Party Console/Tunnels:** Both SSHX and Pinggy rely on external services and currently support LXC guests only. SSHX provides a shared terminal link rather than an embedded `xterm.js` or `noVNC` console.
+* **Database:** Uses SQLite by default. Switch to a managed database with regular backups for larger deployments.
+* **Destructive Actions:** Always test instance creation and deletion on disposable hosts before deploying critical data.
 
-- **Not a full commercial panel:** no automated billing, payment processing, refunds, abuse workflow, backups, IP pool management, quota enforcement UI or multi-factor authentication.
-- **LXC disk limits:** CPU and memory cgroup v2 settings are written into the LXC config. Disk quotas depend on the host storage backend and are not automatically enforced by this starter.
-- **KVM provisioning:** requires a pre-prepared image at `/var/lib/libvirt/images/templates/<os-template>.qcow2`. Guest initialization, credentials and advanced networking are not automated.
-- **SSHX and Pinggy:** both integrations are third-party hosted services. They are currently supported only for LXC guests.
-- **Console isolation:** SSHX creates a shared terminal URL; it is not an embedded xterm/noVNC console.
-- **Database:** SQLite is configured by default. Use a managed database and tested backups for larger deployments.
-- **Node transport:** use HTTPS or a private encrypted network and firewall port 9090. Do not trust an exposed node agent.
-- **Destructive operations:** test creation and deletion on disposable hosts first.
+---
 
-## Development
+## 🛠️ Local Development
+
+To run the panel locally for development:
 
 ```bash
+git clone https://github.com/snbla607-dot/openvps-panel.git
+cd openvps-panel
+
 python3 -m venv .venv
-. .venv/bin/activate
+source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+
 ```
 
-Before starting, set a random `SECRET_KEY` and a unique `BOOTSTRAP_ADMIN_PASSWORD` in `.env`. Then:
+Edit `.env` to set a random `SECRET_KEY` and a unique `BOOTSTRAP_ADMIN_PASSWORD`, then launch the FastAPI server:
 
 ```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8080
+uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+
 ```
 
-Node agent dependencies are in `node/requirements.txt`.
+*(Node agent Python dependencies are located in `node/requirements.txt`.)*
 
-## API
+---
 
-The interactive API documentation is available at `/docs` when the panel is running. Important routes include:
+## 📡 API Reference
 
-- `POST /api/auth/login`
-- `GET /api/me`\n- `POST /api/account/password`
-- `GET /api/vps`
-- `POST /api/admin/users`
-- `POST /api/admin/nodes`
-- `GET /api/admin/nodes/health`
-- `POST /api/admin/plans`
-- `POST /api/admin/vps`
-- `POST /api/vps/{id}/action`
-- `POST` / `DELETE /api/vps/{id}/sshx`
-- `POST` / `DELETE /api/vps/{id}/pinggy`
-- `PUT /api/admin/panel-settings`
-- `DELETE /api/admin/vps/{id}`
+Interactive Swagger/OpenAPI documentation is available at `[http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs)` while the panel is running. Key endpoints include:
 
-## License
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/api/auth/login` | Authenticate user and create session |
+| `GET` | `/api/me` | Get current authenticated user profile |
+| `POST` | `/api/account/password` | Update current user password |
+| `GET` | `/api/vps` | List VPS instances accessible to user |
+| `POST` | `/api/vps/{id}/action` | Trigger power/lifecycle actions (`start`, `stop`, `restart`) |
+| `POST` / `DELETE` | `/api/vps/{id}/sshx` | Start or stop an SSHX browser console session |
+| `POST` / `DELETE` | `/api/vps/{id}/pinggy` | Start or stop a Pinggy TCP SSH tunnel |
+| `POST` | `/api/admin/users` | Create a new user account |
+| `POST` | `/api/admin/nodes` | Register a new virtualization node |
+| `GET` | `/api/admin/nodes/health` | Fetch live CPU, RAM, and disk metrics |
+| `POST` | `/api/admin/plans` | Create a new VPS hosting plan |
+| `POST` | `/api/admin/vps` | Provision a new LXC or KVM instance |
+| `DELETE` | `/api/admin/vps/{id}` | Destroy an existing VPS instance |
+| `PUT` | `/api/admin/panel-settings` | Update Panel Studio branding and theme settings |
 
-MIT. See [LICENSE](LICENSE).
+---
+
+## 📄 License
+
+Released under the [MIT License](https://www.google.com/search?q=LICENSE).
